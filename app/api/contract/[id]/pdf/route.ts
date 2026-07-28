@@ -20,7 +20,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
   if (!contract) {
     return NextResponse.json({ error: { code: "not_found", message: "契約が見つかりません" } }, { status: 404 });
   }
-  if (!contract.pdfBytes) {
+  if (!contract.pdfBytes || !contract.submittedAt) {
     return NextResponse.json({ error: { code: "not_ready", message: "PDF はまだ生成されていません" } }, { status: 404 });
   }
   const bytes = new Uint8Array(contract.pdfBytes);
