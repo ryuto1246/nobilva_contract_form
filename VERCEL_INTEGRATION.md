@@ -21,19 +21,20 @@
 |---|:---:|:---:|:---:|
 | Vercel Project import | ✅ | ⬜ | ⬜ |
 | ビルド設定修正 (`vercel.json` cron / build script) | ✅ | ⬜ | ⬜ |
-| DB プロバイダ選定・作成 (Neon / Supabase) | 🟡 進行中 | ⬜ | ⬜ |
-| `DATABASE_URL` env 登録 | 🟡 誤値登録済み・修正中 | ⬜ | ⬜ |
-| その他 env 登録 (HMAC 鍵 / URL / CRON_SECRET 等) | ⬜ | ⬜ | ⬜ |
-| 初回 migration 適用 | ⬜ | ⬜ | ⬜ |
+| DB プロバイダ選定・作成 (Neon / Supabase) | ✅ Neon | ⬜ | ⬜ |
+| `DATABASE_URL` env 登録 | ✅ | ⬜ | ⬜ |
+| その他 env 登録 (CRON_SECRET / ADMIN_EMAILS) | ✅ | ⬜ | ⬜ |
+| HMAC 鍵・下流 URL env 登録 | ⬜ (3リポ揃ってから) | ⬜ | ⬜ |
+| 初回 migration 適用 | ✅ | ⬜ | ⬜ |
+| ビルド成功・稼働確認 (`*.vercel.app`) | ✅ | ⬜ | ⬜ |
 | DNS: 独自ドメイン割当 | ⬜ | ⬜ | ⬜ |
-| ビルド成功・稼働確認 | ⬜ | ⬜ | ⬜ |
 | 3リポ間 HMAC 疎通確認 | ⬜ (3リポ揃ってから) | ⬜ | ⬜ |
 
-**次の一手 (contract_form)**:
-1. Neon で本番 DB 作成 → Pooled URL 取得
-2. Vercel の `DATABASE_URL` を Neon URL に差し替え
-3. ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` で初回 migration
-4. `git push origin main` → Vercel 自動デプロイ
+**次の一手**:
+1. contract_form の DNS 割当 (`contract.nobilva.jp` → Vercel)
+2. dashboard を Vercel に import (§3 B の env と §4 B の vercel.json 追記が要る)
+3. nobilva を Vercel に import (§3 C の env と §4 C の vercel.json 新規作成が要る)
+4. 3リポ揃ったら HMAC 鍵 3 種と下流 URL 4 種を Vercel env に登録して Redeploy
 
 ---
 
@@ -296,15 +297,16 @@ Vercel Runtime Logs を見ながら:
 
 ## 8. TODO
 
-### contract_form (現在進行中)
+### contract_form (`*.vercel.app` 稼働まで完了 / DNS 待ち)
 - [x] `vercel.json` の cron を daily 化 (Hobby 対応, commit `ba57039`)
 - [x] PDF エンドポイントの型エラー修正 (commit `59ffda8`)
 - [x] `package.json` から `prisma migrate deploy` を除去 (commit `16383ff`)
-- [ ] Neon で本番 DB プロジェクト作成 (Region: AWS Tokyo)
-- [ ] Vercel の `DATABASE_URL` を Neon URL に差し替え (現状 localhost 値で誤登録)
-- [ ] Vercel に `CRON_SECRET` / `ADMIN_EMAILS` 追加
-- [ ] ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` 実行 (初回)
-- [ ] `git push origin main` → Vercel 自動ビルド成功確認
+- [x] Neon で本番 DB プロジェクト作成 (Region: AWS Tokyo)
+- [x] Vercel の `DATABASE_URL` を Neon URL に登録
+- [x] Vercel に `CRON_SECRET` / `ADMIN_EMAILS` 追加
+- [x] ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` 実行 (初回)
+- [x] `git push origin main` → Vercel 自動ビルド成功
+- [x] Vercel 発行の `*.vercel.app` URL で稼働確認
 - [ ] DNS: `contract.nobilva.jp` を Vercel プロジェクトに割当
 
 ### dashboard (未着手)
