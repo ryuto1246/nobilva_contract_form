@@ -1,0 +1,131 @@
+// nectere_contract_form: contract-of-record store + dispatch queue.
+//
+// This DB is the SINGLE SOURCE OF TRUTH for "a contract happened". Both
+// nectere_dashboard's Customer view and nobilva_study_plan's pending_accounts
+// are downstream projections, populated from the dispatch outbox below.
+//
+// Production runs on Postgres (see .env.example for DATABASE_URL shape). Dev
+// bootstraps with `docker run --rm -p 55432:5432 -e POSTGRES_PASSWORD=dev
+// postgres:16` or a local Supabase project.
+
+generator client {
+  provider      = "prisma-client-js"
+  // Vercel の Node 22 サーバレス関数は Amazon Linux 2023 (rhel-openssl-3.0.x)
+  // で動くので、ローカル macOS の native バイナリと両方生成しておく。これが
+  // ないと `PrismaClientInitializationError: Query engine binary ... not found`
+  // で本番だけ落ちる。
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContractStatus {
+  DRAFT
+  SUBMITTED
+  DISPATCHED
+  FAILED
+}
+
+enum DispatchTarget {
+  nobilva
+  dashboard
+}
+
+// Referral channel classification. team なしの直販は B2C、team 経由 (浦安リトル
+// シニアなど提携先からの紹介) は B2B2C。dashboard 側 Customer.businessFormat と
+// 一致させる (先方は B2B も持つが、契約フォーム経由では発生しないので送らない)。
+enum BusinessFormat {
+  B2C
+  B2B2C
+}
+
+model Contract {
+  id                    String   @id @default(cuid())
+  // Party information
+  studentEmail          String
+  studentDisplayName    String
+  studentBirthdate      String?
+  parentEmail           String
+  parentDisplayName     String?
+  parentPhone           String?
+  addressPrefecture     String?
+  addressLine           String?
+  // Plan / product selection
+  planCode              String
+  planLabel             String
+  monthlyFeeYen         Int
+  // Referral (紹介元チーム). PlanVariant 経由で契約された場合に埋まる。
+  // nobilva teams.slug / dashboard Customer.slug と同じキーで下流に伝搬。
+  teamSlug              String?
+  teamLabel             String?
+  businessFormat        BusinessFormat @default(B2C)
+  // Legal
+  agreedTermsVersion    String
+  agreedPrivacyVersion  String
+  // Contract document derived from the fields above, then hashed.
+  contractDocumentText  String
+  contractDocumentSha256 String
+  // Rendered PDF bytes for human/legal archival. NULL until the renderer runs.
+  pdfBytes              Bytes?
+  // Lifecycle
+  status                ContractStatus @default(DRAFT)
+  submittedAt           DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  consentEvents ConsentEvent[]
+  dispatches    Dispatch[]
+
+  @@index([studentEmail])
+  @@index([parentEmail])
+  @@index([status])
+}
+
+// Every step of consent (opening the form, ticking terms, submitting) is
+// logged with client-supplied context so the trail is legally reviewable.
+model ConsentEvent {
+  id         String   @id @default(cuid())
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  step       String   // "form_open" | "step_advance:2" | "terms_agree" | "privacy_agree" | "submit"
+  payload    Json     @default("{}")
+  ip         String?
+  userAgent  String?
+  occurredAt DateTime @default(now())
+
+  @@index([contractId])
+}
+
+// Price variants for team / campaign links. Public defaults live in
+// app/page.tsx; when a URL carries ?v=<slug>, we swap in variant.plans.
+model PlanVariant {
+  id         String    @id @default(cuid())
+  slug       String    @unique
+  label      String
+  plans      Json
+  expiresAt  DateTime?
+  maxUses    Int?
+  usedCount  Int       @default(0)
+  createdAt  DateTime  @default(now())
+}
+
+// Outbox for downstream POSTs. Retried on failure by a cron job.
+model Dispatch {
+  id            String         @id @default(cuid())
+  contractId    String
+  contract      Contract       @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  target        DispatchTarget
+  url           String
+  attempts      Int            @default(0)
+  lastStatus    Int?
+  lastResponse  String?
+  succeededAt   DateTime?
+  lastAttemptAt DateTime?
+  createdAt     DateTime       @default(now())
+
+  @@index([contractId, target])
+  @@index([succeededAt])
+}
