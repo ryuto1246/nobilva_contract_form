@@ -13,6 +13,30 @@
 
 ---
 
+## 0.5. デプロイ進捗
+
+最終更新: 2026-07-28
+
+| ステップ | contract_form | dashboard | nobilva |
+|---|:---:|:---:|:---:|
+| Vercel Project import | ✅ | ⬜ | ⬜ |
+| ビルド設定修正 (`vercel.json` cron / build script) | ✅ | ⬜ | ⬜ |
+| DB プロバイダ選定・作成 (Neon / Supabase) | 🟡 進行中 | ⬜ | ⬜ |
+| `DATABASE_URL` env 登録 | 🟡 誤値登録済み・修正中 | ⬜ | ⬜ |
+| その他 env 登録 (HMAC 鍵 / URL / CRON_SECRET 等) | ⬜ | ⬜ | ⬜ |
+| 初回 migration 適用 | ⬜ | ⬜ | ⬜ |
+| DNS: 独自ドメイン割当 | ⬜ | ⬜ | ⬜ |
+| ビルド成功・稼働確認 | ⬜ | ⬜ | ⬜ |
+| 3リポ間 HMAC 疎通確認 | ⬜ (3リポ揃ってから) | ⬜ | ⬜ |
+
+**次の一手 (contract_form)**:
+1. Neon で本番 DB 作成 → Pooled URL 取得
+2. Vercel の `DATABASE_URL` を Neon URL に差し替え
+3. ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` で初回 migration
+4. `git push origin main` → Vercel 自動デプロイ
+
+---
+
 ## 1. 連携マップ
 
 ```
@@ -167,6 +191,17 @@ Vercel Dashboard → プロジェクト → **Settings → Cron Jobs** → 対�
 
 ## 5. データベース
 
+### DB プロバイダ選定 (なぜ Neon / Supabase を分けたか)
+
+| | **Neon** | **Supabase** | **Firebase** |
+|---|---|---|---|
+| DB 種類 | PostgreSQL のみ | PostgreSQL + Auth + Storage + Realtime | Firestore (NoSQL) + Auth |
+| Prisma 相性 | ◎ | ◎ | ✗ (NoSQL) |
+| 無料枠 | 0.5 GB / 1 project | 500 MB DB / 1 GB Storage / 50k MAU | 1 GB / 50k read・20k write/day |
+| このプロジェクトでの役割 | contract_form / dashboard | nobilva (Auth・Storage・LIFF 併用) | 使わない |
+
+**なぜ 2 プロバイダを混ぜたか**: nobilva は既に Auth / Storage / Realtime を Supabase で完結させているのでそのまま。contract_form / dashboard は Postgres だけあればいいので、Supabase に統合すると単一障害点化するため Neon で分離。将来的にリポごとに独立 team 契約に切り出しやすくもなる。
+
 ### A / B (Prisma + Neon)
 
 Neon で 2 プロジェクト作成 → pooler URL を各 `DATABASE_URL` に設定 → migration:
@@ -182,11 +217,35 @@ DATABASE_URL="<B本番>" npx prisma migrate deploy
 **Neon 固有の落とし穴**:
 - `channel_binding=require` は **付けない** (Prisma で接続不可になる)
 - `sslmode=require&connect_timeout=15&pool_timeout=15` を付ける (アイドル復帰で数秒かかる)
+- Region は **AWS Tokyo (ap-northeast-1)** を選ぶ (Vercel サーバレス関数からのレイテンシ最小化)
 
 ### C (Supabase)
 
 Supabase Dashboard で migration SQL を実行 (or `supabase db push`)。
 `prisma/migrations/` 相当は `nobilva_study_plan` 内の SQL ファイルを参照。
+
+### ⚠️ build script アンチパターン: `prisma migrate deploy` を build に含めない
+
+**旧構成 (削除済み・commit `16383ff`)**:
+```json
+"build": "prisma generate && prisma migrate deploy && next build"
+```
+
+**現構成**:
+```json
+"build": "prisma generate && next build"
+```
+
+**なぜ外したか**:
+1. Vercel ビルド環境から Neon への疎通失敗で **deploy 全体が落ちる**
+2. Migration 失敗時に rollback しづらい (ビルドは successfully complete しないと revert 不可)
+3. ビルドの度に本番 DB に触るリスク (accidental schema change etc.)
+4. ローカル `.env` に localhost URL が入っていると Vercel 上でも localhost を見に行くように誤動作したケースがあった
+
+**移行後の運用**: schema.prisma を変更したら手元から明示実行:
+```bash
+DATABASE_URL="<Neon本番URL>" npx prisma migrate deploy
+```
 
 ---
 
@@ -229,13 +288,47 @@ Vercel Runtime Logs を見ながら:
 5. **Supabase の CORS / redirect URL** — nobilva の本番ドメイン (`studyplan.nobilva.jp`) を Supabase の Auth allow list に追加する。
 6. **LINE LIFF endpoint** — LINE Developers Console の LIFF endpoint URL も `https://studyplan.nobilva.jp/...` に更新する。
 7. **鍵ローテーション** — 3 鍵のうち 1 個だけ変えたい時は、両サイドの env を **同一デプロイタイミングで**更新しないと相手側から 401 が飛ぶ。
+8. **⚠️ ローカル `.env` の値をコピペ事故** — Vercel の env に `DATABASE_URL` を登録するとき、手元 `.env` の `postgresql://postgres:dev@localhost:55432/...` を間違えてコピペすると、本番ビルドが `localhost:55432` へ接続を試みて `P1001: Can't reach database server` で落ちる。**必ず Neon Console からコピーした URL**を貼る。値変更後は Redeploy を忘れずに。
+9. **build 時 migration の罠** — `package.json` の `build` script に `prisma migrate deploy` を含めると (1) 疎通失敗で deploy 全落ち (2) rollback 不能 (3) 本番 DB を毎ビルド触るリスク。§5 参照、既に外してある。
+10. **Vercel Hobby プランの Cron 制限** — 「1 日 1 回まで」の制約。`*/5 * * * *` などは登録できない。5分間隔にしたければ Pro プランへ、または外部 cron (cron-job.org 等) 経由。今回は daily + 手動 Run で運用中。
 
 ---
 
 ## 8. TODO
 
-- [ ] `nectere_dashboard/vercel.json` に `crons` 追記
-- [ ] `nobilva_study_plan/vercel.json` を新規作成
-- [ ] Supabase の Auth redirect URL に `https://studyplan.nobilva.jp` 追加
-- [ ] LINE LIFF endpoint URL を `https://studyplan.nobilva.jp` に更新
-- [ ] DNS: `contract.nobilva.jp` / `dashboard.nectere.jp` / `studyplan.nobilva.jp` を各 Vercel プロジェクトに割当
+### contract_form (現在進行中)
+- [x] `vercel.json` の cron を daily 化 (Hobby 対応, commit `ba57039`)
+- [x] PDF エンドポイントの型エラー修正 (commit `59ffda8`)
+- [x] `package.json` から `prisma migrate deploy` を除去 (commit `16383ff`)
+- [ ] Neon で本番 DB プロジェクト作成 (Region: AWS Tokyo)
+- [ ] Vercel の `DATABASE_URL` を Neon URL に差し替え (現状 localhost 値で誤登録)
+- [ ] Vercel に `CRON_SECRET` / `ADMIN_EMAILS` 追加
+- [ ] ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` 実行 (初回)
+- [ ] `git push origin main` → Vercel 自動ビルド成功確認
+- [ ] DNS: `contract.nobilva.jp` を Vercel プロジェクトに割当
+
+### dashboard (未着手)
+- [ ] Vercel Project import
+- [ ] `vercel.json` に `crons: [{path: "/api/dispatch/sync-retry", schedule: "0 18 * * *"}]` 追記
+- [ ] `package.json` build script が `prisma migrate deploy` 含んでいれば除去
+- [ ] Neon で本番 DB 作成 (別 project)
+- [ ] Vercel env 一式登録 (§3 B の表)
+- [ ] ローカルから初回 migration
+- [ ] DNS: `dashboard.nectere.jp` を割当
+- [ ] ビルド成功確認
+
+### nobilva (未着手)
+- [ ] Vercel Project import
+- [ ] `vercel.json` を新規作成 (crons エントリのみ)
+- [ ] Supabase 本番プロジェクト作成 (or 既存流用)
+- [ ] Vercel env 一式登録 (§3 C の表)
+- [ ] Supabase Auth allow list に `https://studyplan.nobilva.jp` 追加
+- [ ] LINE LIFF endpoint URL を `https://studyplan.nobilva.jp/...` に更新
+- [ ] Supabase 側 migration SQL 実行
+- [ ] DNS: `studyplan.nobilva.jp` を割当
+- [ ] ビルド成功確認
+
+### 3リポ揃ってから (最終フェーズ)
+- [ ] HMAC 鍵 3 種を対称ペアで登録 (§3 の 🔑 表)
+- [ ] URL 系 env (DASHBOARD_CUSTOMER_URL / NOBILVA_PROVISION_URL / NOBILVA_SYNC_URL / DASHBOARD_SYNC_URL) を本番 URL に埋めて Redeploy
+- [ ] §6 の疎通確認 4 種を全部通す
