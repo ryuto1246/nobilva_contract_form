@@ -126,6 +126,7 @@ URL は「デプロイして初めて確定」するので、**空 URL でまず
 | `LINE_CHANNEL_ACCESS_TOKEN` / `LINE_CHANNEL_SECRET` / `NEXT_PUBLIC_LINE_LIFF_ID` | LINE (LIFF endpoint を本番 URL に更新) |
 | `GEMINI_API_KEY` | Gemini |
 | `ADMIN_LOGIN_EMAIL` / `ADMIN_LOGIN_PASSWORD` | 管理ログイン |
+| `ADMIN_NOTIFY_EMAIL` | (任意) 本登録リンクでクライアント通信エラーが起きた時の通知先。未設定なら `ADMIN_LOGIN_EMAIL` に fallback |
 
 **鍵の整理**: 生成するのは 🔑1 / 🔑2 / 🔑3 の 3 個だけ。
 

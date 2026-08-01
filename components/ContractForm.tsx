@@ -10,6 +10,8 @@ type FormState = {
   parent: { email: string; display_name: string; phone: string };
   address: { full: string };
   planCode: string;
+  // 兄弟姉妹の 2 人目以降なら true。入塾金半額の対象となる。
+  hasSiblingDiscount: boolean;
   consent: { terms: boolean; privacy: boolean };
 };
 
@@ -28,6 +30,7 @@ const INITIAL: FormState = {
   parent: { email: "", display_name: "", phone: "" },
   address: { full: "" },
   planCode: "",
+  hasSiblingDiscount: false,
   consent: { terms: false, privacy: false },
 };
 
@@ -145,6 +148,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
             monthly_fee_yen: selectedPlan.monthly_fee_yen,
           },
           team,
+          has_sibling_discount: state.hasSiblingDiscount,
           consent: { terms: state.consent.terms, privacy: state.consent.privacy },
         }),
       });
@@ -360,6 +364,22 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               </span>
             </label>
           ))}
+          <label className="checkbox-row" style={{ marginTop: 12 }}>
+            <input
+              type="checkbox"
+              checked={state.hasSiblingDiscount}
+              onChange={(e) =>
+                setState({ ...state, hasSiblingDiscount: e.target.checked })
+              }
+            />
+            <span>
+              兄弟姉妹が既に Nobilva に在籍している (2人目以降)
+              <br />
+              <span style={{ color: "var(--text-sub)", fontSize: 12 }}>
+                兄弟姉妹が在籍している方は入塾金が半額となります。
+              </span>
+            </span>
+          </label>
           <div className="button-row">
             <button type="button" className="secondary" onClick={() => goNext(2)}>戻る</button>
             <button type="button" className="primary" disabled={!state.planCode} onClick={() => goNext(4)}>
@@ -380,9 +400,6 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               </div>
             ))}
           </dl>
-          <p style={{ fontSize: 12, color: "var(--text-sub)" }}>
-            ※ この内容で契約書 (電子文書) を生成し、SHA-256 ハッシュとともに保管します。
-          </p>
           <label className="checkbox-row">
             <input
               type="checkbox"

@@ -57,6 +57,10 @@ model Contract {
   planCode              String
   planLabel             String
   monthlyFeeYen         Int
+  // Sibling discount: 契約フォームでチェックされたら true。入塾金の半額算定
+  // (baseFee / 2) にのみ使用。dashboard / nobilva へは同期しない (料金再算定
+  // は運営側でしないため)。契約書本文に "兄弟割引適用" として印字される。
+  hasSiblingDiscount    Boolean @default(false)
   // Referral (紹介元チーム). PlanVariant 経由で契約された場合に埋まる。
   // nobilva teams.slug / dashboard Customer.slug と同じキーで下流に伝搬。
   teamSlug              String?

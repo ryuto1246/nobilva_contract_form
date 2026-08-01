@@ -40,6 +40,9 @@ const bodySchema = z.object({
       label: z.string().min(1).max(80),
     })
     .optional(),
+  // 兄弟姉妹が既に在籍している場合の入塾金半額フラグ。契約書本文の入塾金
+  // 算定にのみ使用され、下流 (nobilva/dashboard) には同期しない。
+  has_sibling_discount: z.boolean().default(false),
   consent: z.object({
     terms: z.literal(true),
     privacy: z.literal(true),
@@ -74,24 +77,9 @@ async function handleSubmit(request: Request) {
 
   const businessFormat = body.team ? "B2B2C" : "B2C";
 
-  const document = renderContractDocument({
-    studentDisplayName: body.student.display_name,
-    studentEmail: body.student.email,
-    studentBirthdate: body.student.birthdate,
-    parentDisplayName: body.parent.display_name,
-    parentEmail: body.parent.email,
-    parentPhone: body.parent.phone,
-    addressPrefecture: body.address?.prefecture,
-    addressLine: body.address?.line,
-    planLabel: body.plan.label,
-    monthlyFeeYen: body.plan.monthly_fee_yen,
-    teamLabel: body.team?.label,
-    agreedTermsVersion: TERMS_VERSION,
-    agreedPrivacyVersion: PRIVACY_VERSION,
-    signedAt,
-  });
-  const documentSha = hashContractDocument(document);
-
+  // 契約書本文には contract.id を印字するので、まず placeholder で行を作成し
+  // ID が確定した後に本文をレンダー → SHA-256 計算 → 上書き保存する 2 段階
+  // フロー。Prisma の cuid をアプリ側で再現するより素直。
   const contract = await prisma.contract.create({
     data: {
       studentEmail: body.student.email,
@@ -105,15 +93,44 @@ async function handleSubmit(request: Request) {
       planCode: body.plan.code,
       planLabel: body.plan.label,
       monthlyFeeYen: body.plan.monthly_fee_yen,
+      hasSiblingDiscount: body.has_sibling_discount,
       teamSlug: body.team?.slug ?? null,
       teamLabel: body.team?.label ?? null,
       businessFormat,
       agreedTermsVersion: TERMS_VERSION,
       agreedPrivacyVersion: PRIVACY_VERSION,
-      contractDocumentText: document,
-      contractDocumentSha256: documentSha,
+      contractDocumentText: "",       // 次の update で本文を確定する
+      contractDocumentSha256: "",     // 同上
       status: "SUBMITTED",
       submittedAt: signedAt,
+    },
+  });
+
+  const document = renderContractDocument({
+    studentDisplayName: body.student.display_name,
+    studentEmail: body.student.email,
+    studentBirthdate: body.student.birthdate,
+    parentDisplayName: body.parent.display_name,
+    parentEmail: body.parent.email,
+    parentPhone: body.parent.phone,
+    addressPrefecture: body.address?.prefecture,
+    addressLine: body.address?.line,
+    planLabel: body.plan.label,
+    monthlyFeeYen: body.plan.monthly_fee_yen,
+    hasSiblingDiscount: body.has_sibling_discount,
+    teamLabel: body.team?.label,
+    agreedTermsVersion: TERMS_VERSION,
+    agreedPrivacyVersion: PRIVACY_VERSION,
+    signedAt,
+    contractId: contract.id,
+  });
+  const documentSha = hashContractDocument(document);
+
+  await prisma.contract.update({
+    where: { id: contract.id },
+    data: {
+      contractDocumentText: document,
+      contractDocumentSha256: documentSha,
     },
   });
 
