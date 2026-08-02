@@ -1,9 +1,35 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import {
+  SYSTEM_FEE_MONTHLY_YEN,
+  computeEnrollmentFee,
+} from "@/lib/fees";
 
 type Plan = { code: string; label: string; monthly_fee_yen: number };
 type Team = { slug: string; label: string };
+
+// プラン特典コピー (UI 表示専用)。契約書本文の記述とは別に管理する。
+const PLAN_FEATURES: Record<string, { tagline: string; items: string[] }> = {
+  essential: {
+    tagline: "はじめての方向け。学習計画と週1回の面談。",
+    items: [
+      "受講者の練習日程に合わせた日割り学習計画",
+      "週1回のオンライン面談 (1回30分)",
+    ],
+  },
+  basic: {
+    tagline: "毎日のチャットで学習進捗を伴走。",
+    items: [
+      "Essential プランの全内容",
+      "毎日のチャットによる学習進捗確認",
+    ],
+  },
+};
+
+function formatYen(n: number): string {
+  return `¥${n.toLocaleString("ja-JP")}`;
+}
 
 type FormState = {
   student: { email: string; display_name: string; birthdate: string };
@@ -100,8 +126,30 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         <>
           <span className="contract-summary__plan">{selectedPlan.label}</span>
           <span className="contract-summary__fee">
-            月額 ¥{selectedPlan.monthly_fee_yen.toLocaleString("ja-JP")}
+            月額 {formatYen(selectedPlan.monthly_fee_yen)}
           </span>
+        </>
+      ),
+    });
+    const enrollmentFee = computeEnrollmentFee(Boolean(team), state.hasSiblingDiscount);
+    rows.push({
+      label: "入塾金",
+      value: (
+        <>
+          <span>{formatYen(enrollmentFee)}</span>
+          <span className="contract-summary__note">初回のみ</span>
+          {state.hasSiblingDiscount && (
+            <span className="contract-summary__note">兄弟割引 適用</span>
+          )}
+        </>
+      ),
+    });
+    rows.push({
+      label: "システム管理費",
+      value: (
+        <>
+          <span>{formatYen(SYSTEM_FEE_MONTHLY_YEN)}</span>
+          <span className="contract-summary__note">月次</span>
         </>
       ),
     });
@@ -336,6 +384,26 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
             placeholder="東京都渋谷区神宮前 1-2-3 ○○マンション 101"
             required
           />
+
+          <div className="section-divider" role="presentation" />
+          <div className="subgroup-label">ご家族について</div>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={state.hasSiblingDiscount}
+              onChange={(e) =>
+                setState({ ...state, hasSiblingDiscount: e.target.checked })
+              }
+            />
+            <span>
+              すでに Nobilva に在籍している兄弟姉妹がいる
+              <br />
+              <span style={{ color: "var(--text-sub)", fontSize: 12 }}>
+                2 人目以降のご入会は入塾金が半額となります。
+              </span>
+            </span>
+          </label>
+
           <div className="button-row">
             <button type="button" className="secondary" onClick={() => goNext(1)}>戻る</button>
             <button
@@ -357,40 +425,74 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
       {step === 3 && (
         <section>
           <h2>プラン選択</h2>
-          {plans.map((p) => (
-            <label key={p.code} className="checkbox-row">
-              <input
-                type="radio"
-                name="plan"
-                value={p.code}
-                checked={state.planCode === p.code}
-                onChange={() => setState({ ...state, planCode: p.code })}
-              />
-              <span>
-                <strong>{p.label}</strong>
-                <br />
-                <span style={{ color: "var(--text-sub)", fontSize: 13 }}>
-                  月額 ¥{p.monthly_fee_yen.toLocaleString("ja-JP")}
-                </span>
-              </span>
-            </label>
-          ))}
-          <label className="checkbox-row" style={{ marginTop: 12 }}>
-            <input
-              type="checkbox"
-              checked={state.hasSiblingDiscount}
-              onChange={(e) =>
-                setState({ ...state, hasSiblingDiscount: e.target.checked })
-              }
-            />
-            <span>
-              兄弟姉妹が既に Nobilva に在籍している (2人目以降)
-              <br />
-              <span style={{ color: "var(--text-sub)", fontSize: 12 }}>
-                兄弟姉妹が在籍している方は入塾金が半額となります。
-              </span>
-            </span>
-          </label>
+          <div className="plan-cards" role="radiogroup" aria-label="プラン">
+            {plans.map((p) => {
+              const selected = state.planCode === p.code;
+              const features = PLAN_FEATURES[p.code];
+              return (
+                <label
+                  key={p.code}
+                  className={`plan-card${selected ? " is-selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={p.code}
+                    checked={selected}
+                    onChange={() => setState({ ...state, planCode: p.code })}
+                  />
+                  <div className="plan-card__body">
+                    <div className="plan-card__head">
+                      <span className="plan-card__label">{p.label}</span>
+                      <span className="plan-card__price">
+                        {formatYen(p.monthly_fee_yen)}
+                        <span className="plan-card__unit">/ 月 (税込)</span>
+                      </span>
+                    </div>
+                    {features && (
+                      <>
+                        <p className="plan-card__tagline">{features.tagline}</p>
+                        <ul className="plan-card__features">
+                          {features.items.map((it) => (
+                            <li key={it}>{it}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="fee-box" aria-label="月額とは別にかかる費用">
+            <div className="fee-box__title">別途かかる費用</div>
+            <dl className="fee-box__list">
+              <div className="fee-box__row">
+                <dt>入塾金 (初回のみ)</dt>
+                <dd>
+                  {formatYen(computeEnrollmentFee(Boolean(team), state.hasSiblingDiscount))}
+                  {state.hasSiblingDiscount && (
+                    <span className="fee-box__note">兄弟割引 適用済</span>
+                  )}
+                  {team && !state.hasSiblingDiscount && (
+                    <span className="fee-box__note">提携特別価格</span>
+                  )}
+                </dd>
+              </div>
+              <div className="fee-box__row">
+                <dt>システム管理費</dt>
+                <dd>
+                  {formatYen(SYSTEM_FEE_MONTHLY_YEN)}
+                  <span className="fee-box__unit">/ 月</span>
+                </dd>
+              </div>
+            </dl>
+            <p className="fee-box__hint">
+              初回のお支払いは「月額 + 入塾金 + システム管理費」となります。以降は毎月「月額 + システム管理費」です。
+            </p>
+          </div>
+
           <div className="button-row">
             <button type="button" className="secondary" onClick={() => goNext(2)}>戻る</button>
             <button type="button" className="primary" disabled={!state.planCode} onClick={() => goNext(4)}>

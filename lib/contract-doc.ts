@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import {
+  SYSTEM_FEE_MONTHLY_YEN,
+  computeEnrollmentFee,
+} from "@/lib/fees";
 
 // v1 (template 2026-08). Contract body is rendered as plain Japanese Markdown-ish
 // text; SHA-256 of this string is the tamper-evident anchor. PDF rendering (in
@@ -7,14 +11,11 @@ import { createHash } from "node:crypto";
 // 金額処理方針 (2026-08):
 //   - 月額 (monthlyFeeYen) は「割引後の実額」を Contract から直接印字する。
 //     割引率などの計算式は本文に出さない (ユーザ指示)。
-//   - 入塾金・システム管理費は本ファイル内の定数から算出する (Contract には
-//     持たせない)。運営側で改定する時は本ファイルの定数を差し替える。
+//   - 入塾金・システム管理費は lib/fees.ts の SSoT から算出する (Contract には
+//     持たせない)。運営側で改定する時は fees.ts の定数を差し替える。
 //   - 兄弟割引フラグは Contract.hasSiblingDiscount。true なら入塾金半額。
 
 // ---- 運営規定 (改定時はここを更新する) ----------------------------------
-const ENROLLMENT_FEE_BASE_YEN = 8_000;
-const ENROLLMENT_FEE_TEAM_YEN = 4_000;
-const SYSTEM_FEE_MONTHLY_YEN = 1_000;
 const COOLING_OFF_DAYS = 8;
 const FEE_REVISION_NOTICE_MONTHS = 2;      // (2026-08 更新: 1ヶ月 → 2ヶ月)
 const MAX_PAUSE_MONTHS: number | null = null; // TODO: 上限月数を確定したら数値化
@@ -67,13 +68,6 @@ function formatJst(d: Date): string {
 
 function formatYen(n: number): string {
   return `${new Intl.NumberFormat("ja-JP").format(n)} 円`;
-}
-
-// 入塾金は「基本 ¥8,000 / チーム申込 ¥4,000」を base とし、兄弟2人目以降は
-// 半額。fee 計算は本文に出さず、算出後の実額のみを表示する。
-function computeEnrollmentFee(hasTeam: boolean, hasSibling: boolean): number {
-  const base = hasTeam ? ENROLLMENT_FEE_TEAM_YEN : ENROLLMENT_FEE_BASE_YEN;
-  return hasSibling ? Math.floor(base / 2) : base;
 }
 
 export function renderContractDocument(input: ContractDocInput): string {
