@@ -53,13 +53,19 @@ function errorResponse(code: string, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
+// ユーザー向け文言。Prisma や dispatch の生スタックが露出しないよう、詳細は
+// サーバログに残して user には generic message を返す。
+const USER_MESSAGE_SERVER_ERROR =
+  "送信に失敗しました。時間をおいて再度お試しください。解消しない場合は Nectere (nobilva@nectere.jp) までお問い合わせください。";
+const USER_MESSAGE_INVALID_BODY =
+  "入力内容にエラーがあります。前の画面に戻り、内容をご確認ください。";
+
 export async function POST(request: Request) {
   try {
     return await handleSubmit(request);
   } catch (err) {
     console.error("[submit] unhandled", err);
-    const message = err instanceof Error ? err.message : "internal error";
-    return errorResponse("internal_error", message, 500);
+    return errorResponse("internal_error", USER_MESSAGE_SERVER_ERROR, 500);
   }
 }
 
@@ -68,8 +74,8 @@ async function handleSubmit(request: Request) {
   try {
     body = bodySchema.parse(await request.json());
   } catch (err) {
-    const message = err instanceof Error ? err.message : "invalid body";
-    return errorResponse("invalid_body", message, 400);
+    console.error("[submit] invalid body", err);
+    return errorResponse("invalid_body", USER_MESSAGE_INVALID_BODY, 400);
   }
 
   const ctx = readAuditContext(request);
@@ -210,8 +216,8 @@ async function handleSubmit(request: Request) {
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "dispatch config error";
-    return errorResponse("dispatch_misconfigured", message, 500);
+    console.error("[submit] dispatch config error", err);
+    return errorResponse("dispatch_misconfigured", USER_MESSAGE_SERVER_ERROR, 500);
   }
 
   const allOk = dispatches.nobilva.ok && dispatches.dashboard.ok;

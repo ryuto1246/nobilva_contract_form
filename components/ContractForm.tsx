@@ -217,19 +217,26 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         json = null;
       }
       if (!res.ok || !json) {
+        // json.error.message はサーバ側で user 向け文言に整形済み。JSON パース
+        // 失敗など想定外時は generic 文言 (raw body は console のみ)。
+        if (!json) {
+          console.error("[submit] non-JSON response", res.status, text);
+        }
         setError(
           json?.error?.message
-            ?? `送信に失敗しました (HTTP ${res.status}): ${text.slice(0, 200) || "(no body)"}`
+            ?? "送信に失敗しました。時間をおいて再度お試しください。"
         );
         return;
       }
       if (json.error) {
-        setError(json.error.message ?? "送信に失敗しました");
+        setError(json.error.message ?? "送信に失敗しました。時間をおいて再度お試しください。");
         return;
       }
       if (json.data) setResult(json.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "送信に失敗しました");
+      // fetch 自体が失敗 (ネットワーク断など)。詳細は console のみ。
+      console.error("[submit] network error", err);
+      setError("通信に失敗しました。ネットワーク接続をご確認のうえ、再度お試しください。");
     } finally {
       setSubmitting(false);
     }
