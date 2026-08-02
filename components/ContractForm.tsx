@@ -52,6 +52,15 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
     [plans, state.planCode]
   );
 
+  // <input type="date"> に max を渡さないと Chrome では年フィールドに 6 桁打ててしまう。
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }, []);
+
   const previewRows = useMemo(() => {
     if (!selectedPlan) return [] as { label: string; value: ReactNode }[];
     const missing = (
@@ -256,6 +265,8 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
           <input
             id="student_birthdate"
             type="date"
+            min="1900-01-01"
+            max={todayIso}
             value={state.student.birthdate}
             onChange={(e) =>
               setState({ ...state, student: { ...state.student, birthdate: e.target.value } })
