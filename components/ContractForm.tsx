@@ -75,6 +75,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
   const [state, setState] = useState<FormState>(INITIAL);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
   const selectedPlan = useMemo(
@@ -176,6 +177,56 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
   function goNext(next: 0 | 1 | 2 | 3 | 4) {
     setError(null);
     setStep(next);
+  }
+
+  async function openPreview() {
+    setError(null);
+    if (!selectedPlan) {
+      setError("プランを選択してください");
+      return;
+    }
+    setPreviewLoading(true);
+    try {
+      const res = await fetch("/api/contract/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student: state.student,
+          parent: {
+            email: state.parent.email,
+            display_name: state.parent.display_name,
+            phone: state.parent.phone || undefined,
+          },
+          address: { line: state.address.full },
+          plan: {
+            code: selectedPlan.code,
+            label: selectedPlan.label,
+            monthly_fee_yen: selectedPlan.monthly_fee_yen,
+          },
+          team,
+          has_sibling_discount: state.hasSiblingDiscount,
+        }),
+      });
+      if (!res.ok) {
+        // preview は同意チェック無しでも押せるので、失敗時はエラー表示だけに
+        // 留めて submit ボタンは押せる状態を維持する。
+        console.error("[preview] failed", res.status);
+        setError("プレビューの生成に失敗しました。時間をおいて再度お試しください。");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      // Object URL は開かれたタブが保持する。1 分後に revoke してメモリを
+      // 解放する (十分に大きな余裕を持たせて、タブの読み込みが完了するのを
+      // 待つ)。
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      console.error("[preview] network error", err);
+      setError("プレビューの通信に失敗しました。ネットワーク接続をご確認ください。");
+    } finally {
+      setPreviewLoading(false);
+    }
   }
 
   async function submit() {
@@ -617,6 +668,23 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               </div>
             ))}
           </dl>
+          <div className="preview-row">
+            <button
+              type="button"
+              className="ghost"
+              onClick={openPreview}
+              disabled={previewLoading || submitting}
+            >
+              {previewLoading ? (
+                <>プレビュー生成中<span className="dots" aria-hidden="true" /></>
+              ) : (
+                "契約書 PDF (プレビュー) を確認する"
+              )}
+            </button>
+            <p className="preview-hint">
+              新規タブで開きます。透かし入りで、締結ボタンを押すまで契約は成立しません。
+            </p>
+          </div>
           <label className="checkbox-row">
             <input
               type="checkbox"
