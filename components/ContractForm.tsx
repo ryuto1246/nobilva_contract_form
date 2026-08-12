@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  ENROLLMENT_FEE_BASE_YEN,
+  ENROLLMENT_FEE_TEAM_YEN,
   SYSTEM_FEE_MONTHLY_YEN,
   computeEnrollmentFee,
 } from "@/lib/fees";
@@ -68,6 +70,8 @@ function formatBirthdate(value: string): string {
 
 export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
+  // step 0 (welcome) の直後、入力に入る前に契約要点サマリーを差し込むためのフラグ。
+  const [contractShown, setContractShown] = useState(false);
   const [state, setState] = useState<FormState>(INITIAL);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -280,7 +284,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         </div>
       )}
 
-      {step === 0 && (
+      {step === 0 && !contractShown && (
         <section className="welcome">
           {team && (
             <span className="variant-badge">{team.label} 特別価格</span>
@@ -297,8 +301,98 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
             をご確認ください。
           </p>
           <div className="button-row">
-            <button type="button" className="primary" onClick={() => goNext(1)}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setContractShown(true)}
+            >
               はじめる
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 0 && contractShown && (
+        <section className="contract-overview">
+          <h2>契約の要点</h2>
+          <p className="contract-overview__lead">
+            入力に進む前に、ご契約いただく内容の要点をご確認ください。契約書の全文は最後の確認画面、および契約締結後にダウンロードいただける PDF に記載されています。
+          </p>
+
+          <div className="contract-overview__group">
+            <div className="contract-overview__label">サービス内容</div>
+            <ul>
+              <li>Essential / Basic の 2 プランから選択いただきます (プラン選択画面でお選びください)</li>
+              <li>受講者の練習日程に合わせた学習計画の作成と、週 1 回のオンライン面談 (1 回 30 分)</li>
+              <li>Basic プランは加えて毎日のチャットによる進捗確認</li>
+              <li>教材は市販の参考書等を各家庭でご用意いただきます (教材費は契約料金に含まれません)</li>
+            </ul>
+          </div>
+
+          <div className="contract-overview__group">
+            <div className="contract-overview__label">料金</div>
+            <ul>
+              {plans.map((p) => (
+                <li key={p.code}>
+                  月額: {p.label} {formatYen(p.monthly_fee_yen)} (税込)
+                </li>
+              ))}
+              <li>
+                入塾金 (初回のみ): {formatYen(team ? ENROLLMENT_FEE_TEAM_YEN : ENROLLMENT_FEE_BASE_YEN)}
+                {team && " (提携特別価格)"}
+                、兄弟姉妹の 2 人目以降は半額
+              </li>
+              <li>システム管理費: {formatYen(SYSTEM_FEE_MONTHLY_YEN)} / 月</li>
+            </ul>
+          </div>
+
+          <div className="contract-overview__group">
+            <div className="contract-overview__label">契約期間・解約</div>
+            <ul>
+              <li>契約は 1 ヶ月単位で自動更新</li>
+              <li>クーリング・オフ: 契約から 8 日以内は無条件で解約 (全額返金)</li>
+              <li>中途解約: 前月 10 日までのご連絡で当月末解約 (違約金なし)</li>
+              <li>利用開始から 30 日以内の全額返金保証あり</li>
+            </ul>
+          </div>
+
+          <div className="contract-overview__group">
+            <div className="contract-overview__label">一時休会</div>
+            <ul>
+              <li>1 ヶ月単位で休会が可能 (前月 10 日までに申請)</li>
+              <li>休会中は月額料金・システム管理費とも発生しません</li>
+            </ul>
+          </div>
+
+          <div className="contract-overview__group">
+            <div className="contract-overview__label">免責</div>
+            <ul>
+              <li>成績向上・志望校合格等の成果を保証するものではありません</li>
+              <li>損害賠償責任は原則として月額料金相当額を上限とします</li>
+            </ul>
+          </div>
+
+          <p className="contract-overview__note">
+            以上は要点の抜粋です。全条項は確認画面で表示される契約内容、および契約締結後にダウンロード可能な契約書 PDF でご確認いただけます。
+          </p>
+
+          <div className="button-row">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setContractShown(false)}
+            >
+              戻る
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setContractShown(false);
+                goNext(1);
+              }}
+            >
+              内容を確認しました、入力へ進む
             </button>
           </div>
         </section>
@@ -512,6 +606,9 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
       {step === 4 && (
         <section>
           <h2>契約内容の確認</h2>
+          <p className="confirm-guide">
+            以下の内容で契約を締結します。ご入力内容と料金にお間違いがないかご確認のうえ、下記 2 点に同意して「契約を締結する」ボタンを押してください。契約書の全文は締結後に PDF でダウンロードいただけます。
+          </p>
           <dl className="contract-summary" aria-label="契約内容">
             {previewRows.map((row) => (
               <div key={row.label} className="contract-summary__row">
