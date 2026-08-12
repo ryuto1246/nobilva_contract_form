@@ -24,6 +24,7 @@ const MAX_PAUSE_MONTHS: number | null = null; // TODO: 上限月数を確定し�
 const NECTERE_ADDRESS = "〒154-0004 東京都世田谷区太子堂4丁目18番15号 マガザン三軒茶屋2 3F-3";
 const NECTERE_PHONE = "03-6820-9037";
 const NECTERE_EMAIL = "nobilva@nectere.jp";
+const NECTERE_REPRESENTATIVE = "養田貴大";
 // -----------------------------------------------------------------------
 
 export type ContractDocInput = {
@@ -83,14 +84,14 @@ export function renderContractDocument(input: ContractDocInput): string {
   const lines: (string | null)[] = [
     "Nobilva 学習計画サービス 利用契約書",
     "",
-    `保護者 ${parentName} (以下「甲」という) と、Nectere (代表: 養田貴大、以下「乙」という) とは、乙が提供する学習計画サービス「Nobilva」(以下「本サービス」という) の利用に関し、以下のとおり契約 (以下「本契約」という) を締結する。`,
+    `保護者 ${parentName} (以下「甲」という) と、Nectere (代表: ${NECTERE_REPRESENTATIVE}、以下「乙」という) とは、乙が提供する学習計画サービス「Nobilva」(以下「本サービス」という) の利用に関し、以下のとおり契約 (以下「本契約」という) を締結する。`,
     "",
 
     // ── 第1条 ──
     "第1条 (契約の当事者および受講者)",
     "1. 本契約の当事者は次のとおりとする。",
     `   甲 (契約者): ${parentName} (連絡先: ${input.parentEmail})`,
-    `   乙 (提供者): Nectere (屋号)  代表 養田貴大`,
+    `   乙 (提供者): Nectere (屋号)  代表 ${NECTERE_REPRESENTATIVE}`,
     `     所在地: ${NECTERE_ADDRESS}  電話: ${NECTERE_PHONE}  メール: ${NECTERE_EMAIL}`,
     "2. 本サービスを受ける者 (以下「受講者」という) は次のとおりとする。",
     `   氏名: ${input.studentDisplayName}`,
@@ -242,9 +243,18 @@ export function renderContractDocument(input: ContractDocInput): string {
 
     // ── 署名欄 ──
     "───── 署名欄 ─────",
-    `  甲 (契約者)  : ${parentName}`,
-    `  署名日時     : ${signedAtIso}`,
+    "",
+    "  甲 (契約者)",
+    `    氏名       : ${parentName}`,
+    `    署名日時   : ${signedAtIso}`,
     `                  (日本時間: ${signedAtJst})`,
+    "    署名方式   : 本フォームによる電磁的方法 (第18条)",
+    "",
+    "  乙 (提供者)",
+    `    Nectere (屋号)  代表 ${NECTERE_REPRESENTATIVE}`,
+    `    所在地      : ${NECTERE_ADDRESS}`,
+    "    署名方式    : 本契約書テンプレートの発行をもって記名 (電磁的記名)",
+    "",
     `  契約 ID      : ${contractId}`,
     "",
     "以上",
