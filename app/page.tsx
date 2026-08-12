@@ -1,11 +1,12 @@
 import { ContractForm } from "@/components/ContractForm";
 import { resolveVariant, type Plan } from "@/lib/plan-variant";
 
-// 公開プラン (nobilva.jp の掲載価格に準拠。システム管理費 ¥1,000 込)。
+// 公開プラン (純プラン料金。システム管理費 ¥1,000/月 は SYSTEM_FEE_MONTHLY_YEN
+// から別途加算されて表示・請求される)。
 // 団体・チーム特別価格は PlanVariant テーブルで上書きされる (URL ?v=<slug>)。
 const PUBLIC_PLANS: Plan[] = [
-  { code: "essential", label: "エッセンシャルプラン", monthly_fee_yen: 19000 },
-  { code: "basic", label: "ベーシックプラン", monthly_fee_yen: 27000 },
+  { code: "essential", label: "エッセンシャルプラン", monthly_fee_yen: 18000 },
+  { code: "basic", label: "ベーシックプラン", monthly_fee_yen: 26000 },
 ];
 
 export default async function ContractFormPage({
