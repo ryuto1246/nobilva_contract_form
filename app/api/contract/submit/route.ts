@@ -10,15 +10,21 @@ import { adminNoticeEmail, parentClaimEmail, studentClaimEmail } from "@/lib/ema
 import { renderContractPdf } from "@/lib/pdf-renderer";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 
+// ふりがなはひらがな (ぁ-ん)、長音符、および区切りとしての半角/全角スペースのみ許容。
+// クライアントは trim + 空白正規化してから送るが、サーバ側でも念のため同じ制約を掛ける。
+const HIRAGANA_ONLY = /^[ぁ-んー\s　]+$/;
+
 const bodySchema = z.object({
   student: z.object({
     email: z.string().email(),
     display_name: z.string().min(1).max(80),
+    furigana: z.string().min(1).max(80).regex(HIRAGANA_ONLY, "ふりがなはひらがなで入力してください"),
     birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
   parent: z.object({
     email: z.string().email(),
     display_name: z.string().min(1).max(80).optional(),
+    furigana: z.string().min(1).max(80).regex(HIRAGANA_ONLY, "ふりがなはひらがなで入力してください"),
     phone: z.string().max(24).optional(),
   }),
   address: z
@@ -90,9 +96,11 @@ async function handleSubmit(request: Request) {
     data: {
       studentEmail: body.student.email,
       studentDisplayName: body.student.display_name,
+      studentFurigana: body.student.furigana,
       studentBirthdate: body.student.birthdate ?? null,
       parentEmail: body.parent.email,
       parentDisplayName: body.parent.display_name ?? null,
+      parentFurigana: body.parent.furigana,
       parentPhone: body.parent.phone ?? null,
       addressPrefecture: body.address?.prefecture ?? null,
       addressLine: body.address?.line ?? null,
@@ -114,9 +122,11 @@ async function handleSubmit(request: Request) {
 
   const document = renderContractDocument({
     studentDisplayName: body.student.display_name,
+    studentFurigana: body.student.furigana,
     studentEmail: body.student.email,
     studentBirthdate: body.student.birthdate,
     parentDisplayName: body.parent.display_name,
+    parentFurigana: body.parent.furigana,
     parentEmail: body.parent.email,
     parentPhone: body.parent.phone,
     addressPrefecture: body.address?.prefecture,
@@ -200,8 +210,10 @@ async function handleSubmit(request: Request) {
         contract_id: contract.id,
         student_email: body.student.email,
         student_display_name: body.student.display_name,
+        student_furigana: body.student.furigana,
         parent_email: body.parent.email,
         parent_display_name: body.parent.display_name,
+        parent_furigana: body.parent.furigana,
         plan_code: body.plan.code,
         plan_label: body.plan.label,
         monthly_fee_yen: body.plan.monthly_fee_yen,

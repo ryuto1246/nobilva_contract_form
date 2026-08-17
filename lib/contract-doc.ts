@@ -29,9 +29,11 @@ const NECTERE_REPRESENTATIVE = "養田貴大";
 
 export type ContractDocInput = {
   studentDisplayName: string;
+  studentFurigana?: string | null;           // ひらがな。空/未指定なら本文で省略
   studentEmail: string;
   studentBirthdate?: string | null;
   parentDisplayName?: string | null;
+  parentFurigana?: string | null;            // ひらがな。空/未指定なら本文で省略
   parentEmail: string;
   parentPhone?: string | null;
   addressPrefecture?: string | null;
@@ -91,10 +93,12 @@ export function renderContractDocument(input: ContractDocInput): string {
     "第1条 (契約の当事者および受講者)",
     "1. 本契約の当事者は次のとおりとする。",
     `   甲 (契約者): ${parentName} (連絡先: ${input.parentEmail})`,
+    input.parentFurigana ? `     ふりがな: ${input.parentFurigana}` : null,
     `   乙 (提供者): Nectere (屋号)  代表 ${NECTERE_REPRESENTATIVE}`,
     `     所在地: ${NECTERE_ADDRESS}  電話: ${NECTERE_PHONE}  メール: ${NECTERE_EMAIL}`,
     "2. 本サービスを受ける者 (以下「受講者」という) は次のとおりとする。",
     `   氏名: ${input.studentDisplayName}`,
+    input.studentFurigana ? `   ふりがな: ${input.studentFurigana}` : null,
     input.studentBirthdate ? `   生年月日: ${formatBirthdateJa(input.studentBirthdate)}` : null,
     `   連絡先: ${input.studentEmail}`,
     `   住所: ${address}`,
@@ -246,6 +250,7 @@ export function renderContractDocument(input: ContractDocInput): string {
     "",
     "  甲 (契約者)",
     `    氏名       : ${parentName}`,
+    input.parentFurigana ? `    ふりがな   : ${input.parentFurigana}` : null,
     `    署名日時   : ${signedAtIso}`,
     `                  (日本時間: ${signedAtJst})`,
     "    署名方式   : 本フォームによる電磁的方法 (第18条)",

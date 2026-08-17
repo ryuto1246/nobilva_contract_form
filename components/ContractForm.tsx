@@ -34,8 +34,8 @@ function formatYen(n: number): string {
 }
 
 type FormState = {
-  student: { email: string; display_name: string; birthdate: string };
-  parent: { email: string; display_name: string; phone: string };
+  student: { email: string; display_name: string; furigana: string; birthdate: string };
+  parent: { email: string; display_name: string; furigana: string; phone: string };
   address: { full: string };
   planCode: string;
   // 兄弟姉妹の 2 人目以降なら true。入塾金半額の対象となる。
@@ -54,13 +54,20 @@ type SubmitResult = {
 };
 
 const INITIAL: FormState = {
-  student: { email: "", display_name: "", birthdate: "" },
-  parent: { email: "", display_name: "", phone: "" },
+  student: { email: "", display_name: "", furigana: "", birthdate: "" },
+  parent: { email: "", display_name: "", furigana: "", phone: "" },
   address: { full: "" },
   planCode: "",
   hasSiblingDiscount: false,
   consent: { terms: false, privacy: false },
 };
+
+// ふりがなはひらがな (ぁ-ん)、長音符、半角/全角スペースのみ許容。
+// 「次へ」ボタンの gate 用。空文字は false を返す (必須入力なので)。
+const HIRAGANA_RE = /^[ぁ-んー\s　]+$/;
+function isValidFurigana(value: string): boolean {
+  return HIRAGANA_RE.test(value.trim()) && value.trim().length > 0;
+}
 
 function formatBirthdate(value: string): string {
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -97,9 +104,12 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
     const missing = (
       <span className="contract-summary__missing">(未入力)</span>
     );
-    const nameEmail = (name: string, email: string) => (
+    const nameEmail = (name: string, furigana: string, email: string) => (
       <>
         <span className="contract-summary__name">{name || missing}</span>
+        {furigana && (
+          <span className="contract-summary__note">ふりがな: {furigana}</span>
+        )}
         <span className="contract-summary__email">
           {email ? `<${email}>` : ""}
         </span>
@@ -108,12 +118,12 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
     const rows: { label: string; value: ReactNode }[] = [
       {
         label: "甲 (保護者)",
-        value: nameEmail(state.parent.display_name, state.parent.email),
+        value: nameEmail(state.parent.display_name, state.parent.furigana, state.parent.email),
       },
       { label: "乙", value: "Nectere" },
       {
         label: "受講者",
-        value: nameEmail(state.student.display_name, state.student.email),
+        value: nameEmail(state.student.display_name, state.student.furigana, state.student.email),
       },
     ];
     if (state.student.birthdate) {
@@ -191,10 +201,16 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          student: state.student,
+          student: {
+            email: state.student.email,
+            display_name: state.student.display_name,
+            furigana: state.student.furigana || undefined,
+            birthdate: state.student.birthdate,
+          },
           parent: {
             email: state.parent.email,
             display_name: state.parent.display_name,
+            furigana: state.parent.furigana || undefined,
             phone: state.parent.phone || undefined,
           },
           address: { line: state.address.full },
@@ -245,10 +261,16 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          student: state.student,
+          student: {
+            email: state.student.email,
+            display_name: state.student.display_name,
+            furigana: state.student.furigana,
+            birthdate: state.student.birthdate,
+          },
           parent: {
             email: state.parent.email,
             display_name: state.parent.display_name,
+            furigana: state.parent.furigana,
             phone: state.parent.phone || undefined,
           },
           address: {
@@ -461,6 +483,25 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
             }
             required
           />
+          <label htmlFor="student_furigana">ふりがな<span className="chip req">必須</span></label>
+          <input
+            id="student_furigana"
+            value={state.student.furigana}
+            onChange={(e) =>
+              setState({ ...state, student: { ...state.student, furigana: e.target.value } })
+            }
+            placeholder="やまだ たろう"
+            autoComplete="off"
+            required
+            aria-invalid={
+              state.student.furigana.length > 0 && !isValidFurigana(state.student.furigana)
+            }
+          />
+          {state.student.furigana.length > 0 && !isValidFurigana(state.student.furigana) && (
+            <p style={{ fontSize: 12, color: "var(--danger, #c00)", marginTop: 4 }}>
+              ひらがなでご入力ください。
+            </p>
+          )}
           <label htmlFor="student_birthdate">生年月日<span className="chip req">必須</span></label>
           <input
             id="student_birthdate"
@@ -490,6 +531,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               className="primary"
               disabled={
                 !state.student.display_name ||
+                !isValidFurigana(state.student.furigana) ||
                 !state.student.birthdate ||
                 !state.student.email
               }
@@ -511,6 +553,23 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
             onChange={(e) => setState({ ...state, parent: { ...state.parent, display_name: e.target.value } })}
             required
           />
+          <label htmlFor="parent_furigana">ふりがな<span className="chip req">必須</span></label>
+          <input
+            id="parent_furigana"
+            value={state.parent.furigana}
+            onChange={(e) => setState({ ...state, parent: { ...state.parent, furigana: e.target.value } })}
+            placeholder="やまだ はなこ"
+            autoComplete="off"
+            required
+            aria-invalid={
+              state.parent.furigana.length > 0 && !isValidFurigana(state.parent.furigana)
+            }
+          />
+          {state.parent.furigana.length > 0 && !isValidFurigana(state.parent.furigana) && (
+            <p style={{ fontSize: 12, color: "var(--danger, #c00)", marginTop: 4 }}>
+              ひらがなでご入力ください。
+            </p>
+          )}
           <label htmlFor="parent_email">保護者様のメールアドレス<span className="chip req">必須</span></label>
           <input
             id="parent_email"
@@ -563,6 +622,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               className="primary"
               disabled={
                 !state.parent.display_name ||
+                !isValidFurigana(state.parent.furigana) ||
                 !state.parent.email ||
                 !state.address.full
               }

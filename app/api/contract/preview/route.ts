@@ -8,15 +8,21 @@ import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 // 入力中の値をそのまま契約書テンプレートに流し込んで透かし付き PDF を返す。
 // SHA-256 は締結後の hash と誤認されないよう表示上「(プレビュー)」で明示、
 // 契約 ID は "(締結時に採番)" のプレースホルダを渡す。
+// ふりがな: 契約書 PDF プレビュー時点では未入力でも許容 (submit で必須)。
+// プレビューは step 4 到達前に押せる可能性があるため、UX を壊さない optional。
+const HIRAGANA_ONLY = /^[ぁ-んー\s　]+$/;
+
 const bodySchema = z.object({
   student: z.object({
     email: z.string().email(),
     display_name: z.string().min(1).max(80),
+    furigana: z.string().min(1).max(80).regex(HIRAGANA_ONLY).optional(),
     birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
   parent: z.object({
     email: z.string().email(),
     display_name: z.string().min(1).max(80).optional(),
+    furigana: z.string().min(1).max(80).regex(HIRAGANA_ONLY).optional(),
     phone: z.string().max(24).optional(),
   }),
   address: z
@@ -54,9 +60,11 @@ export async function POST(request: Request) {
   try {
     const document = renderContractDocument({
       studentDisplayName: body.student.display_name,
+      studentFurigana: body.student.furigana,
       studentEmail: body.student.email,
       studentBirthdate: body.student.birthdate,
       parentDisplayName: body.parent.display_name,
+      parentFurigana: body.parent.furigana,
       parentEmail: body.parent.email,
       parentPhone: body.parent.phone,
       addressPrefecture: body.address?.prefecture,

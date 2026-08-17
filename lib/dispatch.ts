@@ -97,8 +97,12 @@ export type DownstreamPayload = {
     contract_id: string;
     student_email: string;
     student_display_name: string;
+    // ふりがな (ひらがな)。personal info は dashboard 単独マスタ方針のため
+    // dashboard のみに送信 (nobilva には送らない)。
+    student_furigana: string;
     parent_email: string;
     parent_display_name?: string;
+    parent_furigana: string;
     plan_code: string;
     plan_label: string;
     monthly_fee_yen: number;

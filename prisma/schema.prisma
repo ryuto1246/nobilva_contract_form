@@ -47,9 +47,12 @@ model Contract {
   // Party information
   studentEmail          String
   studentDisplayName    String
+  // ひらがな限定 (^[ぁ-んー\s]+$)。既存行 (2026-08 以前) は空文字 default。
+  studentFurigana       String   @default("")
   studentBirthdate      String?
   parentEmail           String
   parentDisplayName     String?
+  parentFurigana        String   @default("")
   parentPhone           String?
   addressPrefecture     String?
   addressLine           String?
