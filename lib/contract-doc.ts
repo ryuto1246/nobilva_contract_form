@@ -76,8 +76,7 @@ function formatYen(n: number): string {
 export function renderContractDocument(input: ContractDocInput): string {
   const signedAtIso = input.signedAt.toISOString();
   const signedAtJst = formatJst(input.signedAt);
-  const hasTeam = Boolean(input.teamLabel);
-  const enrollmentFee = computeEnrollmentFee(hasTeam, input.hasSiblingDiscount);
+  const enrollmentFee = computeEnrollmentFee(input.hasSiblingDiscount);
   const monthlyFee = formatYen(input.monthlyFeeYen);
   const address = [input.addressPrefecture, input.addressLine].filter(Boolean).join(" ") || "(未入力)";
   const parentName = input.parentDisplayName ?? "(保護者)";
@@ -127,7 +126,7 @@ export function renderContractDocument(input: ContractDocInput): string {
     `   月額料金       : ${monthlyFee} (税込)`,
     `   入塾金         : ${formatYen(enrollmentFee)} (税込・初回のみ)`,
     `   システム管理費 : ${formatYen(SYSTEM_FEE_MONTHLY_YEN)} (税込・月次)`,
-    hasTeam
+    input.teamLabel
       ? `   ※ 本契約は「${input.teamLabel}」経由の申込であり、提携特別価格が適用されています。`
       : null,
     input.hasSiblingDiscount

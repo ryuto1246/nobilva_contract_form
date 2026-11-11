@@ -2,8 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  ENROLLMENT_FEE_BASE_YEN,
-  ENROLLMENT_FEE_TEAM_YEN,
+  ENROLLMENT_FEE_YEN,
   SYSTEM_FEE_MONTHLY_YEN,
   computeEnrollmentFee,
 } from "@/lib/fees";
@@ -146,7 +145,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
         </>
       ),
     });
-    const enrollmentFee = computeEnrollmentFee(Boolean(team), state.hasSiblingDiscount);
+    const enrollmentFee = computeEnrollmentFee(state.hasSiblingDiscount);
     rows.push({
       label: "入塾金",
       value: (
@@ -411,8 +410,7 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
                 </li>
               ))}
               <li>
-                入塾金 (初回のみ): {formatYen(team ? ENROLLMENT_FEE_TEAM_YEN : ENROLLMENT_FEE_BASE_YEN)}
-                {team && " (提携特別価格)"}
+                入塾金 (初回のみ): {formatYen(ENROLLMENT_FEE_YEN)}
                 、兄弟姉妹の 2 人目以降は半額
               </li>
               <li>システム管理費: {formatYen(SYSTEM_FEE_MONTHLY_YEN)} / 月</li>
@@ -683,12 +681,9 @@ export function ContractForm({ plans, team }: { plans: Plan[]; team?: Team }) {
               <div className="fee-box__row">
                 <dt>入塾金 (初回のみ)</dt>
                 <dd>
-                  {formatYen(computeEnrollmentFee(Boolean(team), state.hasSiblingDiscount))}
+                  {formatYen(computeEnrollmentFee(state.hasSiblingDiscount))}
                   {state.hasSiblingDiscount && (
                     <span className="fee-box__note">兄弟割引 適用済</span>
-                  )}
-                  {team && !state.hasSiblingDiscount && (
-                    <span className="fee-box__note">提携特別価格</span>
                   )}
                 </dd>
               </div>
