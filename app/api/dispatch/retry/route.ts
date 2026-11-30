@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import type { Contract } from "@prisma/client";
 import { signContractRequest } from "@/lib/hmac";
+import { buildDownstreamPayload } from "@/lib/payload";
 
 const MAX_ATTEMPTS = 12;
 const BATCH_SIZE = 20;
@@ -29,37 +31,10 @@ function secretForTarget(target: string): { url: string | undefined; secret: str
   return { url: undefined, secret: undefined };
 }
 
-function payloadFromContract(target: string, contract: NonNullable<Awaited<ReturnType<typeof prisma.contract.findUnique>>>) {
-  if (target === "nobilva") {
-    return {
-      contract_id: contract.id,
-      contract_source: "nectere_contract_form",
-      student_email: contract.studentEmail,
-      student_display_name: contract.studentDisplayName,
-      student_birthdate: contract.studentBirthdate ?? undefined,
-      parent_email: contract.parentEmail,
-      parent_display_name: contract.parentDisplayName ?? undefined,
-      extra: {
-        plan_code: contract.planCode,
-        plan_label: contract.planLabel,
-        monthly_fee_yen: contract.monthlyFeeYen,
-      },
-    };
-  }
-  // dashboard
-  return {
-    contract_id: contract.id,
-    student_email: contract.studentEmail,
-    student_display_name: contract.studentDisplayName,
-    parent_email: contract.parentEmail,
-    parent_display_name: contract.parentDisplayName ?? undefined,
-    plan_code: contract.planCode,
-    plan_label: contract.planLabel,
-    monthly_fee_yen: contract.monthlyFeeYen,
-    address_prefecture: contract.addressPrefecture ?? undefined,
-    address_line: contract.addressLine ?? undefined,
-    contract_document_sha256: contract.contractDocumentSha256,
-  };
+// 初回送信 (submit) と同じ組み立て関数を使う。target ごとに片側だけ送る。
+function payloadFromContract(target: string, contract: Contract) {
+  const payload = buildDownstreamPayload(contract);
+  return target === "nobilva" ? payload.nobilva : payload.dashboard;
 }
 
 // Vercel Cron (or any external scheduler) hits this every N minutes.
