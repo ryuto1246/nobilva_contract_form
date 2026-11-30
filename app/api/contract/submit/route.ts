@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { readAuditContext, recordConsent } from "@/lib/audit";
 import { hashContractDocument, renderContractDocument } from "@/lib/contract-doc";
 import { dispatchAll } from "@/lib/dispatch";
-import { deriveGradeLevel } from "@/lib/grade";
+import { buildDownstreamPayload } from "@/lib/payload";
 import { sendEmail } from "@/lib/email/dispatch";
 import { adminNoticeEmail, parentClaimEmail, studentClaimEmail } from "@/lib/email/templates";
 import { renderContractPdf } from "@/lib/pdf-renderer";
@@ -142,7 +142,7 @@ async function handleSubmit(request: Request) {
   });
   const documentSha = hashContractDocument(document);
 
-  await prisma.contract.update({
+  const signedContract = await prisma.contract.update({
     where: { id: contract.id },
     data: {
       contractDocumentText: document,
@@ -186,47 +186,9 @@ async function handleSubmit(request: Request) {
   // Fan out to nobilva + dashboard. Dispatch outcomes are stored on Dispatch
   // rows so a retry cron (Phase 5) can pick up any failed target without
   // re-submitting the contract itself.
-  const gradeLevel = deriveGradeLevel(body.student.birthdate, signedAt);
   let dispatches;
   try {
-    dispatches = await dispatchAll(contract.id, {
-      nobilva: {
-        contract_id: contract.id,
-        contract_source: "nectere_contract_form",
-        student_email: body.student.email,
-        student_display_name: body.student.display_name,
-        student_birthdate: body.student.birthdate,
-        student_grade_level: gradeLevel,
-        parent_email: body.parent.email,
-        parent_display_name: body.parent.display_name,
-        team: body.team,
-        plan_code: body.plan.code,
-        plan_label: body.plan.label,
-        monthly_fee_yen: body.plan.monthly_fee_yen,
-        contract_status: "ACTIVE",
-        extra: {},
-      },
-      dashboard: {
-        contract_id: contract.id,
-        student_email: body.student.email,
-        student_display_name: body.student.display_name,
-        student_furigana: body.student.furigana,
-        parent_email: body.parent.email,
-        parent_display_name: body.parent.display_name,
-        parent_furigana: body.parent.furigana,
-        plan_code: body.plan.code,
-        plan_label: body.plan.label,
-        monthly_fee_yen: body.plan.monthly_fee_yen,
-        grade_level: gradeLevel,
-        contract_status: "ACTIVE",
-        address_prefecture: body.address?.prefecture,
-        address_line: body.address?.line,
-        contract_document_sha256: documentSha,
-        business_format: businessFormat,
-        party_kind: "INDIVIDUAL",
-        referral_team: body.team,
-      },
-    });
+    dispatches = await dispatchAll(contract.id, buildDownstreamPayload(signedContract));
   } catch (err) {
     console.error("[submit] dispatch config error", err);
     return errorResponse("dispatch_misconfigured", USER_MESSAGE_SERVER_ERROR, 500);
