@@ -50,7 +50,7 @@ export const DEFAULT_RATES: RateItem[] = [
   { code: "lesson", label: "授業", unit: "1コマ (70分)", unit_price_yen: 2200 },
   // 面談は内容によって長さが変わるので時間ではなく回数で払う
   { code: "interview", label: "面談", unit: "1回 (30〜45分程度)", unit_price_yen: 1500 },
-  { code: "chat", label: "チャットフォロー", unit: "担当受講者1人・1日あたり", unit_price_yen: 300 },
+  { code: "chat", label: "チャットフォロー", unit: "担当受講者1人・1日あたり", unit_price_yen: 250 },
 ];
 
 export const DEFAULT_DUTIES: DutyCode[] = ["lesson", "interview", "plan", "chat"];
