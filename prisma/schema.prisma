@@ -136,3 +136,111 @@ model Dispatch {
   @@index([contractId, target])
   @@index([succeededAt])
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// 講師の業務委託契約 (2026-12 追加)
+//
+// 生徒向けの Contract とは当事者・条項・下流が全く違うので別テーブルにする
+// (Nectere が「発注者」側になる契約)。フローは招待制:
+//   1. 運営が scripts/create-instructor-invite.ts で個別条件 (業務・単価・開始日)
+//      を入れて行を作る → status INVITED + 招待 URL (/instructor/<token>)
+//   2. 講師が URL を開き、本人情報を入力して同意 → status SIGNED
+//   3. 署名と同時に契約書本文 (基本条項 + 個別条件書) を確定・SHA-256・PDF 化し、
+//      dashboard の HR (Person / PersonConfidential / PersonDocument) に連携
+//
+// 口座番号・マイナンバーはここでは集めない (dashboard HR と同じ方針。振込先は
+// freee で別途管理)。
+// ─────────────────────────────────────────────────────────────────────────
+
+enum InstructorContractStatus {
+  INVITED // 招待 URL 発行済み・未署名
+  SIGNED  // 講師が署名済み (契約成立)
+  REVOKED // 運営が招待を取り消した
+}
+
+model InstructorContract {
+  id                     String   @id @default(cuid())
+  // 招待 URL のトークンは平文で持たず SHA-256 だけ保存する (DB が漏れても
+  // URL を再構成できないように)。
+  inviteTokenHash        String   @unique
+  inviteExpiresAt        DateTime
+  // ── 運営が招待時に決める個別条件 (フリーランス新法の取引条件明示事項) ──
+  invitedName            String           // 宛名 (講師が署名時に入力する氏名とは別)
+  invitedEmail           String
+  // lib/instructor/terms.ts の DutyCode[] (lesson / interview / plan / chat)
+  duties                 Json
+  // RateItem[] ({ code, label, unit, unit_price_yen })。招待時点の単価を凍結する
+  rates                  Json
+  startDate              String           // 業務開始日 YYYY-MM-DD
+  conditionsNote         String?          // 個別条件書の特記事項
+  // dashboard HR に既に Person がいる場合 (採用候補から登録済みなど) の ID。
+  // 無ければ dashboard 側でメールアドレス照合 → 新規作成する。
+  dashboardPersonId      String?
+  // ── 講師が署名時に入力する項目 ──
+  displayName            String?
+  furigana               String?
+  email                  String?
+  phone                  String?
+  birthdate              String?          // YYYY-MM-DD (18 歳以上チェックに使う)
+  addressPrefecture      String?
+  addressLine            String?
+  businessName           String?          // 屋号 (任意)
+  invoiceNumber          String?          // 適格請求書発行事業者の登録番号 T+13桁 (任意)
+  // ── 法務 ──
+  agreementVersion       String?          // lib/instructor/terms.ts の INSTRUCTOR_AGREEMENT_VERSION
+  agreedPrivacyVersion   String?
+  contractDocumentText   String?
+  contractDocumentSha256 String?
+  pdfBytes               Bytes?
+  // PDF の閲覧 URL に付けるランダム値 (講師へのメール・dashboard の書類リンク用)。
+  // ID だけで PDF が開けないようにする。
+  pdfAccessToken         String?  @unique
+  // ── ライフサイクル ──
+  status                 InstructorContractStatus @default(INVITED)
+  signedAt               DateTime?
+  revokedAt              DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  consentEvents InstructorConsentEvent[]
+  dispatches    InstructorDispatch[]
+
+  @@index([status])
+  @@index([invitedEmail])
+}
+
+model InstructorConsentEvent {
+  id                   String             @id @default(cuid())
+  instructorContractId String
+  instructorContract   InstructorContract @relation(fields: [instructorContractId], references: [id], onDelete: Cascade)
+  step                 String             // "invite_open" | "preview" | "sign"
+  payload              Json               @default("{}")
+  ip                   String?
+  userAgent            String?
+  occurredAt           DateTime           @default(now())
+
+  @@index([instructorContractId])
+}
+
+enum InstructorDispatchTarget {
+  dashboard_hr
+}
+
+// dashboard HR への送信 outbox。/api/dispatch/retry が生徒契約の Dispatch と
+// 一緒に再送する。
+model InstructorDispatch {
+  id                   String                   @id @default(cuid())
+  instructorContractId String
+  instructorContract   InstructorContract       @relation(fields: [instructorContractId], references: [id], onDelete: Cascade)
+  target               InstructorDispatchTarget
+  url                  String
+  attempts             Int                      @default(0)
+  lastStatus           Int?
+  lastResponse         String?
+  succeededAt          DateTime?
+  lastAttemptAt        DateTime?
+  createdAt            DateTime                 @default(now())
+
+  @@index([instructorContractId, target])
+  @@index([succeededAt])
+}

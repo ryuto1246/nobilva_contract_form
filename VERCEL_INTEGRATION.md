@@ -91,6 +91,7 @@ URL は「デプロイして初めて確定」するので、**空 URL でまず
 | `DATABASE_URL` | Neon の pooler URL |
 | `DASHBOARD_HMAC_SECRET` | 🔑1 (= B の `CONTRACT_FORM_HMAC_SECRET`) |
 | `DASHBOARD_CUSTOMER_URL` | `https://dashboard.nectere.jp/api/internal/customer` |
+| `DASHBOARD_HR_CONTRACTOR_URL` | `https://dashboard.nectere.jp/api/internal/hr/contractor` (講師業務委託契約 → HR。secret は 🔑1 を共用) |
 | `NOBILVA_HMAC_SECRET` | 🔑2 (= C の `CONTRACT_FORM_HMAC_SECRET`) |
 | `NOBILVA_PROVISION_URL` | `https://studyplan.nobilva.jp/api/internal/provision` |
 | `CRON_SECRET` | ランダム (Vercel Cron 用 Bearer) |
@@ -249,6 +250,11 @@ Supabase Dashboard で migration SQL を実行 (or `supabase db push`)。
 DATABASE_URL="<Neon本番URL>" npx prisma migrate deploy
 ```
 
+- Vercel の `DATABASE_URL` は Sensitive なので `vercel env pull` では空になる。**URL は Neon Console から取る**。Neon は組織が複数あるので、見当たらなければ右上の組織切替で探す
+- migration には **pooler なしの直接接続 URL** を使う (migrate は advisory lock を取るため)
+- Neon は休止明けの起動に数秒かかり、Prisma 既定の 5 秒で `P1001` になる。URL に `connect_timeout=30` を足す
+- `prisma migrate status` は未適用があると exit 1 になるので、`status && deploy` とつなぐと deploy が走らない
+
 ---
 
 ## 6. 疎通確認
@@ -302,7 +308,7 @@ Vercel Runtime Logs を見ながら:
 - [x] `vercel.json` の cron を daily 化 (Hobby 対応, commit `ba57039`)
 - [x] PDF エンドポイントの型エラー修正 (commit `59ffda8`)
 - [x] `package.json` から `prisma migrate deploy` を除去 (commit `16383ff`)
-- [x] Neon で本番 DB プロジェクト作成 (Region: AWS Tokyo)
+- [x] Neon で本番 DB プロジェクト作成 (実際の Region は AWS ap-southeast-2 / Sydney)
 - [x] Vercel の `DATABASE_URL` を Neon URL に登録
 - [x] Vercel に `CRON_SECRET` / `ADMIN_EMAILS` 追加
 - [x] ローカルから `DATABASE_URL=<Neon> npx prisma migrate deploy` 実行 (初回)

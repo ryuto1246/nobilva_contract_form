@@ -36,3 +36,22 @@ export async function recordConsent(
     },
   });
 }
+
+// 講師業務委託契約 (InstructorContract) 用。生徒契約とテーブルを分けているので
+// 監査ログも別テーブル (InstructorConsentEvent) に書く。
+export async function recordInstructorConsent(
+  instructorContractId: string,
+  step: string,
+  payload: Record<string, unknown>,
+  ctx: AuditContext
+) {
+  await prisma.instructorConsentEvent.create({
+    data: {
+      instructorContractId,
+      step,
+      payload: payload as Prisma.InputJsonValue,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    },
+  });
+}

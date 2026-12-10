@@ -136,3 +136,83 @@ export function adminNoticeEmail(p: AdminNoticeParams): EmailMessage {
     ].filter((line, i, arr) => !(line === "" && arr[i - 1] === "")).join("\n"),
   };
 }
+
+// ── 講師業務委託契約 ──────────────────────────────────────────────
+
+type InstructorSignedParams = {
+  to: string;
+  displayName: string;
+  contractId: string;
+  startDate: string;
+  rateSummary: string;
+  pdfUrl: string;
+};
+
+export function instructorSignedEmail(p: InstructorSignedParams): EmailMessage {
+  return {
+    to: p.to,
+    subject: "【Nobilva】講師業務委託契約の締結が完了しました",
+    bodyText: [
+      `${p.displayName} 様`,
+      "",
+      "Nobilva 講師業務委託契約の締結が完了しました。ご確認ありがとうございます。",
+      "",
+      "──── ご契約内容 ────",
+      `契約 ID     : ${p.contractId}`,
+      `業務開始日  : ${p.startDate}`,
+      `報酬単価    : ${p.rateSummary}`,
+      "",
+      "契約書 PDF (個別条件書を含む) はこちらから確認・保存できます:",
+      p.pdfUrl,
+      "このリンクはご本人専用です。第三者に共有しないでください。",
+      "",
+      "報酬の振込先口座は、別途運営からご案内する方法でお届けください (契約書には記載しません)。",
+      "",
+      "ご不明点がございましたら本メールへの返信でお問い合わせください。",
+      "",
+      "Nobilva 運営事務局",
+    ].join("\n"),
+  };
+}
+
+type InstructorAdminNoticeParams = {
+  adminEmail: string;
+  contractId: string;
+  displayName: string;
+  email: string;
+  phone: string | null;
+  startDate: string;
+  rateSummary: string;
+  invoiceNumber: string | null;
+  hrSync: "ok" | "failed" | "not_configured";
+  signedAt: Date;
+};
+
+export function instructorAdminNoticeEmail(p: InstructorAdminNoticeParams): EmailMessage {
+  const hrLine =
+    p.hrSync === "ok"
+      ? "dashboard HR への連携は成功しています。"
+      : p.hrSync === "not_configured"
+        ? "⚠️  DASHBOARD_HR_CONTRACTOR_URL が未設定のため dashboard HR に連携していません (設定後に retry cron が送ります)。"
+        : "⚠️  dashboard HR への連携が失敗しました。retry cron が再試行しますが、InstructorDispatch テーブルを確認してください。";
+  return {
+    to: p.adminEmail,
+    subject: `【講師契約締結】${p.displayName} / 開始 ${p.startDate}`,
+    bodyText: [
+      "講師業務委託契約が締結されました。",
+      "",
+      `契約 ID       : ${p.contractId}`,
+      `締結日時      : ${p.signedAt.toISOString()}`,
+      `氏名          : ${p.displayName}`,
+      `メール        : ${p.email}`,
+      `電話          : ${p.phone ?? "(未入力)"}`,
+      `業務開始日    : ${p.startDate}`,
+      `報酬単価      : ${p.rateSummary}`,
+      `インボイス    : ${p.invoiceNumber ?? "登録なし (免税事業者の可能性)"}`,
+      "",
+      hrLine,
+      "",
+      "次の対応: 振込先口座を freee に登録し、dashboard HR の「振込先登録済み」をオンにしてください。",
+    ].join("\n"),
+  };
+}
