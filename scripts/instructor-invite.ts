@@ -11,79 +11,36 @@
 // 出力された URL は講師本人にだけ送ること (URL を知っている人が署名できる)。
 
 import { readFileSync } from "node:fs";
-import { z } from "zod";
-import { PrismaClient } from "@prisma/client";
-import {
-  DEFAULT_DUTIES,
-  DEFAULT_RATES,
-  INVITE_TTL_DAYS,
-  dutiesSchema,
-  ratesSchema,
-  summarizeRates,
-} from "../lib/instructor/terms";
-import { generateToken, hashToken } from "../lib/instructor/token";
+import { prisma } from "../lib/db";
+import { createInvite, inviteInputSchema, listInvites, revokeInvite } from "../lib/instructor/invite-admin";
 
-const inviteFileSchema = z.object({
-  name: z.string().min(1).max(80),
-  email: z.string().email(),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  duties: dutiesSchema.optional(),
-  rates: ratesSchema.optional(),
-  note: z.string().max(500).optional(),
-  dashboard_person_id: z.string().min(1).optional(),
-});
-
-const prisma = new PrismaClient();
+// 普段は dashboard の 人事 → 採用 から発行する。これは dashboard が使えないときの予備。
 
 async function create(file: string) {
-  const input = inviteFileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  const duties = input.duties ?? DEFAULT_DUTIES;
-  const rates = input.rates ?? DEFAULT_RATES;
-  const token = generateToken();
-  const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const row = await prisma.instructorContract.create({
-    data: {
-      inviteTokenHash: hashToken(token),
-      inviteExpiresAt: expiresAt,
-      invitedName: input.name,
-      invitedEmail: input.email,
-      duties,
-      rates,
-      startDate: input.start_date,
-      conditionsNote: input.note ?? null,
-      dashboardPersonId: input.dashboard_person_id ?? null,
-    },
-  });
+  const input = inviteInputSchema.parse(JSON.parse(readFileSync(file, "utf8")));
   const base = process.env.CONTRACT_FORM_BASE_URL ?? "http://localhost:3100";
+  const created = await createInvite(input, base);
   console.log("招待を作成しました");
-  console.log(`  ID        : ${row.id}`);
+  console.log(`  ID        : ${created.id}`);
   console.log(`  宛先      : ${input.name} <${input.email}>`);
   console.log(`  業務開始日: ${input.start_date}`);
-  console.log(`  単価      : ${summarizeRates(rates)}`);
-  console.log(`  有効期限  : ${expiresAt.toISOString()}`);
+  console.log(`  単価      : ${created.rate_summary}`);
+  console.log(`  有効期限  : ${created.expires_at}`);
   console.log("");
-  console.log(`  招待 URL  : ${new URL(`/instructor/${token}`, base).toString()}`);
+  console.log(`  招待 URL  : ${created.invite_url}`);
   console.log("");
   console.log("※ この URL は再表示できません。講師本人にだけ送ってください。");
 }
 
 async function revoke(id: string) {
-  const res = await prisma.instructorContract.updateMany({
-    where: { id, status: "INVITED" },
-    data: { status: "REVOKED", revokedAt: new Date() },
-  });
-  console.log(res.count === 1 ? `取り消しました: ${id}` : `取り消せませんでした (未署名の招待ではありません): ${id}`);
+  const done = await revokeInvite(id);
+  console.log(done ? `取り消しました: ${id}` : `取り消せませんでした (未署名の招待ではありません): ${id}`);
 }
 
 async function list() {
-  const rows = await prisma.instructorContract.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: { id: true, status: true, invitedName: true, invitedEmail: true, startDate: true, inviteExpiresAt: true, signedAt: true },
-  });
-  for (const r of rows) {
-    const when = r.signedAt ? `署名 ${r.signedAt.toISOString()}` : `期限 ${r.inviteExpiresAt.toISOString()}`;
-    console.log(`${r.id}  ${r.status.padEnd(7)}  ${r.invitedName} <${r.invitedEmail}>  開始 ${r.startDate}  ${when}`);
+  for (const r of await listInvites(50)) {
+    const when = r.signed_at ? `署名 ${r.signed_at}` : `期限 ${r.expires_at}`;
+    console.log(`${r.id}  ${r.status.padEnd(7)}  ${r.invited_name} <${r.invited_email}>  開始 ${r.start_date}  ${when}`);
   }
 }
 
