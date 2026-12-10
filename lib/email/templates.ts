@@ -216,3 +216,44 @@ export function instructorAdminNoticeEmail(p: InstructorAdminNoticeParams): Emai
     ].join("\n"),
   };
 }
+
+type InstructorInviteParams = {
+  to: string;
+  name: string;
+  inviteUrl: string;
+  startDate: string;
+  rateSummary: string;
+  expiresAt: Date;
+};
+
+// 講師への招待。URL を知っている人なら誰でも締結できてしまうので、本人宛てにだけ送る
+export function instructorInviteEmail(p: InstructorInviteParams): EmailMessage {
+  const expires = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(p.expiresAt);
+  return {
+    to: p.to,
+    subject: "【Nobilva】講師業務委託契約のご案内",
+    bodyText: [
+      `${p.name} 様`,
+      "",
+      "Nobilva の講師業務をお引き受けいただき、ありがとうございます。",
+      "業務委託契約の内容をご確認のうえ、下のリンクから締結の手続きをお願いします。",
+      "所要時間は 5 分ほどです (条件の確認 → ご本人情報の入力 → 契約書の確認と同意)。",
+      "",
+      p.inviteUrl,
+      "",
+      `業務開始日  : ${p.startDate}`,
+      `報酬単価    : ${p.rateSummary}`,
+      `リンクの期限: ${expires} まで`,
+      "",
+      "このリンクはご本人専用です。第三者に共有しないでください。",
+      "条件についてご不明点があれば、本メールへの返信でお問い合わせください。",
+      "",
+      "Nobilva 運営事務局",
+    ].join("\n"),
+  };
+}

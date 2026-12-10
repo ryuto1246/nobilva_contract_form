@@ -49,13 +49,15 @@ npm run dev
 
 生徒向けの契約とは別テーブル (`InstructorContract` / `InstructorConsentEvent` / `InstructorDispatch`)。招待制で、公開フォームはない。
 
-1. 運営が招待を発行する (個別条件 = 業務・単価・開始日を JSON で渡す。単価を省略すると `lib/instructor/terms.ts` のベース単価)
+1. 運営が **dashboard の 人事 → 採用** から招待する (「講師を招待」か、候補者の詳細の「講師契約に招待」)。業務・単価・開始日・特記事項を入れて発行すると、招待メールが講師に届く (オフにすれば URL だけ発行)。一覧・取り消しも同じ画面。
+   - dashboard は `POST /api/instructor/invites` を HMAC 付きで呼ぶ (鍵は `DASHBOARD_HMAC_SECRET` を共用、操作は本文の `action` で分ける)。処理は `lib/instructor/invite-admin.ts`
+   - dashboard が使えないときの予備として CLI もある (本番 DB の URL が要る):
 
-   ```bash
-   DATABASE_URL=... CONTRACT_FORM_BASE_URL=https://contract.nobilva.jp npm run instructor:invite -- create scripts/instructor-invite.example.json
-   ```
+     ```bash
+     DATABASE_URL=... CONTRACT_FORM_BASE_URL=https://contract.nobilva.jp npm run instructor:invite -- create scripts/instructor-invite.example.json
+     ```
 
-   表示された招待 URL (`/instructor/<token>`, 14 日有効) を講師本人にだけ送る。取消は `revoke <id>`、一覧は `list`。
+   招待 URL (`/instructor/<token>`, 14 日有効) は講師本人にだけ渡す。再表示はできない。
 2. 講師が URL を開き、条件確認 → 本人情報入力 → 契約書全文を読んで同意 → 署名
 3. 署名時に本文 (基本条項 + 個別条件書) を確定して SHA-256 + PDF を保存し、`DASHBOARD_HR_CONTRACTOR_URL` に送って dashboard HR の名簿・契約と報酬・書類に反映。講師と `ADMIN_EMAILS` にメール
 
