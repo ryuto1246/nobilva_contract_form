@@ -12,11 +12,14 @@ import { DUTY_LABELS, PAYMENT_TERMS_LABEL, parseInviteConditions, renewalDateIso
 
 export type HrContractorPayload = {
   instructor_contract_id: string;
-  // 招待時に運営が指定した dashboard の Person.id (無ければ dashboard 側でメール照合)
+  // 招待時に運営が指定した dashboard の Person.id
   dashboard_person_id?: string;
+  // 運営が招待時に入れたメール。dashboard はこれでだけ既存の人と照合する。
+  // 下の email は講師が書き換えられるので、照合に使うと他人の名簿を上書きできてしまう
+  invited_email: string;
   name: string;
   kana?: string;
-  email: string;
+  email: string;              // 講師が入力した連絡先 (照合には使わない)
   phone?: string;
   birthdate?: string;          // YYYY-MM-DD
   home_address?: string;
@@ -57,6 +60,7 @@ export function buildHrPayload(row: InstructorContract, origin: string): HrContr
   return {
     instructor_contract_id: row.id,
     ...(row.dashboardPersonId ? { dashboard_person_id: row.dashboardPersonId } : {}),
+    invited_email: row.invitedEmail,
     name: row.displayName,
     ...(row.furigana ? { kana: row.furigana } : {}),
     email: row.email,
