@@ -62,5 +62,6 @@ npm run dev
 3. 署名時に本文 (基本条項 + 個別条件書) を確定して SHA-256 + PDF を保存し、`DASHBOARD_HR_CONTRACTOR_URL` に送って dashboard HR の名簿・契約と報酬・書類に反映。講師と `ADMIN_EMAILS` にメール
 
 - 契約書の文面: `lib/instructor/contract-doc.ts`。変えたら `INSTRUCTOR_AGREEMENT_VERSION` を上げる
+- dashboard (顧客の詳細・人事 → 採用) から生徒・講師の契約書 PDF を開くときは `POST /api/dashboard/contract-pdf` (HMAC) を dashboard が中継する。PDF の取り出しは `lib/contract-pdf.ts` (PDF が保存されていなければ凍結した本文から作り直す)
 - 署名済み PDF: `GET /api/instructor/contracts/[id]/pdf?t=<pdfAccessToken>` (トークン無しでは開けない)
 - 口座番号・マイナンバーは集めない (dashboard HR と同じく freee で管理)
