@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { Contract } from "@prisma/client";
 import { signContractRequest } from "@/lib/hmac";
 import { buildDownstreamPayload } from "@/lib/payload";
+import { buildHrPayload, hrTargetConfig, sendHrDispatch } from "@/lib/instructor/hr-sync";
 
 const MAX_ATTEMPTS = 12;
 const BATCH_SIZE = 20;
@@ -126,5 +127,34 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ data: { processed: results.length, results } });
+  // 講師業務委託契約 → dashboard HR の outbox (InstructorDispatch)。同じ backoff で再送。
+  const instructorResults = await retryInstructorDispatches(new URL(request.url).origin, now);
+
+  return NextResponse.json({
+    data: { processed: results.length + instructorResults.length, results: [...results, ...instructorResults] },
+  });
+}
+
+async function retryInstructorDispatches(origin: string, now: Date) {
+  const results: { id: string; target: string; skipped?: string; status?: number; ok?: boolean }[] = [];
+  const candidates = await prisma.instructorDispatch.findMany({
+    where: { succeededAt: null, attempts: { lt: MAX_ATTEMPTS } },
+    orderBy: { lastAttemptAt: { sort: "asc", nulls: "first" } },
+    take: BATCH_SIZE,
+    include: { instructorContract: true },
+  });
+  const { url, secret } = hrTargetConfig();
+  for (const d of candidates) {
+    if (nextEligibleAfter(d.lastAttemptAt, d.attempts) > now) {
+      results.push({ id: d.id, target: d.target, skipped: "backoff" });
+      continue;
+    }
+    if (!url || !secret) {
+      results.push({ id: d.id, target: d.target, skipped: "not_configured" });
+      continue;
+    }
+    const outcome = await sendHrDispatch(d.id, url, secret, buildHrPayload(d.instructorContract, origin));
+    results.push({ id: d.id, target: d.target, status: outcome.status, ok: outcome.ok });
+  }
+  return results;
 }

@@ -11,7 +11,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset --force",
-    "db:seed": "npx tsx prisma/seed.ts"
+    "db:seed": "npx tsx prisma/seed.ts",
+    "instructor:invite": "npx tsx scripts/instructor-invite.ts"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"

@@ -44,3 +44,21 @@ npm run dev
 
 - `RESEND_API_KEY` + `EMAIL_FROM` セット時: Resend API を使用
 - 未設定時: サーバコンソールに送信内容をログ出力 (dev フォールバック)
+
+## 講師業務委託契約 (2026-12〜)
+
+生徒向けの契約とは別テーブル (`InstructorContract` / `InstructorConsentEvent` / `InstructorDispatch`)。招待制で、公開フォームはない。
+
+1. 運営が招待を発行する (個別条件 = 業務・単価・開始日を JSON で渡す。単価を省略すると `lib/instructor/terms.ts` のベース単価)
+
+   ```bash
+   DATABASE_URL=... CONTRACT_FORM_BASE_URL=https://contract.nobilva.jp npm run instructor:invite -- create scripts/instructor-invite.example.json
+   ```
+
+   表示された招待 URL (`/instructor/<token>`, 14 日有効) を講師本人にだけ送る。取消は `revoke <id>`、一覧は `list`。
+2. 講師が URL を開き、条件確認 → 本人情報入力 → 契約書全文を読んで同意 → 署名
+3. 署名時に本文 (基本条項 + 個別条件書) を確定して SHA-256 + PDF を保存し、`DASHBOARD_HR_CONTRACTOR_URL` に送って dashboard HR の名簿・契約と報酬・書類に反映。講師と `ADMIN_EMAILS` にメール
+
+- 契約書の文面: `lib/instructor/contract-doc.ts`。変えたら `INSTRUCTOR_AGREEMENT_VERSION` を上げる
+- 署名済み PDF: `GET /api/instructor/contracts/[id]/pdf?t=<pdfAccessToken>` (トークン無しでは開けない)
+- 口座番号・マイナンバーは集めない (dashboard HR と同じく freee で管理)

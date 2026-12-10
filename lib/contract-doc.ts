@@ -3,6 +3,12 @@ import {
   SYSTEM_FEE_MONTHLY_YEN,
   computeEnrollmentFee,
 } from "@/lib/fees";
+import {
+  NECTERE_ADDRESS,
+  NECTERE_EMAIL,
+  NECTERE_PHONE,
+  NECTERE_REPRESENTATIVE,
+} from "@/lib/nectere-profile";
 
 // v1 (template 2026-08). Contract body is rendered as plain Japanese Markdown-ish
 // text; SHA-256 of this string is the tamper-evident anchor. PDF rendering (in
@@ -19,12 +25,7 @@ import {
 const COOLING_OFF_DAYS = 8;
 const FEE_REVISION_NOTICE_MONTHS = 2;      // (2026-08 更新: 1ヶ月 → 2ヶ月)
 const MAX_PAUSE_MONTHS: number | null = null; // TODO: 上限月数を確定したら数値化
-// 出典: homepage の特定商取引法表記 / プライバシーポリシー (2026-08)。
-// 移転などで住所を変える時は、こちらと homepage 側を同時に更新すること。
-const NECTERE_ADDRESS = "〒154-0004 東京都世田谷区太子堂4丁目18番15号 マガザン三軒茶屋2 3F-3";
-const NECTERE_PHONE = "03-6820-9037";
-const NECTERE_EMAIL = "nobilva@nectere.jp";
-const NECTERE_REPRESENTATIVE = "養田貴大";
+// 住所・連絡先は lib/nectere-profile.ts (講師契約書と共有)。
 // -----------------------------------------------------------------------
 
 export type ContractDocInput = {
