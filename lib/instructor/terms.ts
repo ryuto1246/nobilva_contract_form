@@ -9,13 +9,13 @@ import { z } from "zod";
 //
 // クライアントコンポーネントからも import されるので、node:* を import しないこと。
 
-export const INSTRUCTOR_AGREEMENT_VERSION = "2026-12-10";
+export const INSTRUCTOR_AGREEMENT_VERSION = "2026-12-11";
 
 // ---- 運営規定 (改定時はここを更新し、上の版も上げる) ----------------------
 export const CONTRACT_TERM_YEARS = 1;               // 契約期間 (自動更新の単位)
 export const TERMINATION_NOTICE_DAYS = 30;          // 中途解約・不更新の予告期間
 export const NON_SOLICIT_MONTHS = 12;               // 受講者との直接取引禁止の期間 (契約終了後)
-export const PAYMENT_TERMS_LABEL = "毎月末日締め・翌月末日払い";
+export const PAYMENT_TERMS_LABEL = "毎月末日締め・翌月24日払い";
 export const INVITE_TTL_DAYS = 14;                  // 招待 URL の有効期限
 export const MIN_INSTRUCTOR_AGE = 18;
 // -----------------------------------------------------------------------
