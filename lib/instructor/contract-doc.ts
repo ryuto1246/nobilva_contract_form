@@ -270,7 +270,7 @@ export function renderInstructorContractDocument(input: InstructorContractDocInp
     `5. 業務開始日       : ${formatDateJa(input.startDate)}`,
     "6. 役務の提供を受ける日 : 各授業・面談・チャットフォローを実施した日",
     "7. 役務の提供場所   : 乙が任意に選択する場所 (オンライン)",
-    `8. 報酬の支払期日   : ${PAYMENT_TERMS_LABEL} (実施月の翌月末日)`,
+    `8. 報酬の支払期日   : ${PAYMENT_TERMS_LABEL} (実施月の翌月24日)`,
     "9. 報酬の支払方法   : 乙が届け出た銀行口座への振込 (振込手数料は甲の負担)",
     `10. 契約期間        : 業務開始日から${CONTRACT_TERM_YEARS}年間 (自動更新、第16条)`,
     input.conditionsNote ? `11. 特記事項        : ${input.conditionsNote}` : null,
